@@ -30,7 +30,7 @@ const chartData = [
 const chartConfig = {
   level: {
     label: "Skill Level",
-    color: "black",
+    color: "hsl(var(--chart-1))",
   },
 } satisfies ChartConfig
 
@@ -54,7 +54,7 @@ export function SkillRadarChart() {
             <PolarGrid />
             <Radar
               dataKey="level"
-              fill="black"
+              fill="var(--color-level)"
               fillOpacity={0.6}
             />
           </RadarChart>
