@@ -1,22 +1,107 @@
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { QuoteGenerator } from "@/components/custom/QuoteGenerator";
+import { refreshGitHubData } from "@/lib/github";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getProjects } from "@/lib/projects";
 import Image from "next/image";
 import { supabase } from "@/lib/supabaseClient";
-import { PerformanceLineChart } from "@/components/custom/PerformanceLineChart";
-import { SkillRadarChart } from "@/components/custom/SkillRadarChart";
+import { PerformanceAreaChart } from "@/components/custom/PerformanceAreaChart";
+import { LanguageRadarChart } from "@/components/custom/LanguageRadarChart";
 import { DisplayCardsDemo } from "@/components/ui/demo";
 import { TypingAnimation } from "@/components/ui/typing-animation";
 import { DotPattern } from "@/components/ui/dot-pattern";
 import { Dock, DockIcon, DockItem, DockLabel } from "@/components/ui/shadcn-io/dock";
 import { Github, Linkedin } from "lucide-react";
+import React from 'react';
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 
+import { RefetchButton } from "@/components/custom/RefetchButton";
+import { CommitHeatMap } from "@/components/custom/CommitHeatMap";
+import GithubCardSkew from "@/components/animata/card/github-card-skew";
+
+
+
+async function fetchCombinedData() {
+  const { data: commits, error: commitsError } = await supabase.from('commits').select('*');
+  const { data: languages, error: languagesError } = await supabase.from('languages').select('*');
+
+  if (commitsError || languagesError) {
+    console.error('Error fetching from Supabase:', commitsError || languagesError);
+  }
+
+  if (commits && commits.length > 0 && languages && languages.length > 0) {
+    const combinedData = [...commits, languages.reduce((acc, lang) => ({ ...acc, [lang.language]: lang.bytes }), {})];
+    return combinedData;
+  }
+
+  return await refreshGitHubData();
+}
+
+function extractPerformanceData(fullData: any[]) {
+  const commitData = fullData.slice(0, -1); // Assuming commit data is all but the last element
+
+  const commitsByMonth = commitData.reduce((acc: any, item: any) => {
+    const date = new Date(item.date);
+    const year = date.getFullYear();
+    const month = date.toLocaleString('default', { month: 'long' });
+    const key = `${year}-${month}`;
+    if (!acc[key]) {
+      acc[key] = 0;
+    }
+    acc[key]++;
+    return acc;
+  }, {});
+
+  const currentYear = new Date().getFullYear();
+  const lastYear = currentYear - 1;
+
+  const currentYearData = Object.keys(commitsByMonth)
+    .filter(key => key.startsWith(currentYear.toString()))
+    .map(key => ({ month: key.split('-')[1], commits: commitsByMonth[key] }));
+
+  const lastYearData = Object.keys(commitsByMonth)
+    .filter(key => key.startsWith(lastYear.toString()))
+    .map(key => ({ month: key.split('-')[1], commits: commitsByMonth[key] }));
+
+  const months = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December'
+  ];
+
+  return {
+    performanceChartData: months.map(month => ({
+      month,
+      [currentYear]: currentYearData.find(d => d.month === month)?.commits || 0,
+      [lastYear]: lastYearData.find(d => d.month === month)?.commits || 0,
+    })),
+    rawCommitData: commitData,
+  };
+}
+
+
+function extractLanguageData(fullData: any[]) {
+  const languageObject = fullData[fullData.length - 1]; // Assuming language data is the last element
+  const totalValue = (Object.values(languageObject) as number[]).reduce((acc: number, value: number) => acc + value, 0);
+  const filteredData = Object.keys(languageObject)
+    .map((key, index) => ({
+      language: key,
+      percentage: (languageObject[key] / totalValue) * 100,
+    }))
+    .filter(item => item.percentage >= 0);
+
+  const maxPercentage = Math.max(...filteredData.map(item => item.percentage));
+
+  return filteredData.map(item => ({
+    ...item,
+    index: (item.percentage / maxPercentage) * 100 + (50 - item.percentage**2/maxPercentage),
+  }));
+}
 
 export default async function Home() {
-  const projects = await getProjects();
+  const combinedData = await fetchCombinedData();
+  const { performanceChartData, rawCommitData } = extractPerformanceData(combinedData);
+  const languageData = extractLanguageData(combinedData);
 
   const { data: profile, error } = await supabase.from("profile").select("*, github_url").single();
 
@@ -29,20 +114,22 @@ export default async function Home() {
     return <div>No profile data found.</div>;
   }
 
-  const response = await fetch("http://localhost:3000/api/ai/profile-summary", {
+  const response = await fetch(process.env.NEXT_PUBLIC_APP_URL + "/api/ai/profile-summary", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({
+    body: JSON.stringify({  
       githubUrl: profile.github_url,
     }),
   });
   const data = await response.json();
   const aiSummary = data.summary;
 
+  const projects = await getProjects();
+
   return (
-    <main className="flex min-h-screen flex-col items-center p-4 md:p-24 relative overflow-y-auto">
+    <main className="flex min-h-screen flex-col items-center p-4 md:p-24 relative">
       <div className="relative z-10 flex flex-col items-center justify-center text-center mb-12">
         <TypingAnimation className="text-xl mt-4" words={["Wy builds on Web3", "Wy goes beyond", "TLDR; Wy is building dreams"]} loop />
       </div>
@@ -52,10 +139,11 @@ export default async function Home() {
         }
       />  
 
-      <div className="relative z-10 w-full max-w-6xl grid grid-cols-1 md:grid-cols-3 gap-8">
+      <div className="relative z-10 w-full flex flex-col md:flex-row gap-8">
         {/* Left Column: Profile and Bio */}
-        <div className="col-span-1 flex flex-col items-center">
-          <Card className="flex flex-col rounded-[100px] border-0 bg-[rgb(255,255,255)] dark:bg-[rgb(40,42,52)] p-8 transition-all duration-500 ease-[cubic-bezier(0.42,0,0.58,1)]" style={{ boxShadow: 'rgba(0, 0, 0, 0) 0px -23px 25px 0px inset, rgba(0, 0, 0, 0.15) 0px -36px 30px 0px inset, rgba(0, 0, 0, 0.1) 0px -79px 40px 0px inset, rgba(0, 0, 0, 0.06) 0px 2px 1px, rgba(0, 0, 0, 0.09) 0px 4px 2px, rgba(0, 0, 0, 0.09) 0px 8px 4px, rgba(0, 0, 0, 0.09) 0px 16px 8px, rgba(0, 0, 0, 0.09) 0px 32px 16px' }}>
+        <div className="w-full md:w-1/3 flex flex-col items-center">
+          <Card className="relative flex flex-col rounded-[100px] border-0 bg-[rgb(255,255,255)] dark:bg-[rgb(40,42,52)] p-8 m-6 transition-all duration-500 ease-[cubic-bezier(0.42,0,0.58,1)]" style={{ boxShadow: 'rgba(0, 0, 0, 0) 0px -23px 25px 0px inset, rgba(0, 0, 0, 0.15) 0px -36px 30px 0px inset, rgba(0, 0, 0, 0.1) 0px -79px 40px 0px inset, rgba(0, 0, 0, 0.06) 0px 2px 1px, rgba(0, 0, 0, 0.09) 0px 4px 2px, rgba(0, 0, 0, 0.09) 0px 8px 4px, rgba(0, 0, 0, 0.09) 0px 16px 8px, rgba(0, 0, 0, 0.09) 0px 32px 16px' }}>
+
             <CardHeader className="flex flex-col items-center min-w-fit">
               <Image
                 src="/images/portrait-face.png"
@@ -68,7 +156,7 @@ export default async function Home() {
               <CardTitle>{profile.name}</CardTitle>
             </CardHeader>
             <CardContent>
-              <TypingAnimation className="text-sm text-right" words={[aiSummary]} duration={10} cursorStyle="block"/>
+              <TypingAnimation className="text-sm text-justify" words={[aiSummary]} duration={10} cursorStyle="block"/>
               <p className="text-center text-xs text-gray-500 mt-4 mb-16">(Analysed via AI)</p>
             </CardContent>
           </Card>
@@ -116,19 +204,41 @@ export default async function Home() {
         
         {/* Right Column: Charts */}
 
-        <div className="col-span-1 md:col-span-2 flex flex-col gap-8">
-          <PerformanceLineChart />
-          <SkillRadarChart />
+        <div className="w-full md:w-2/3 flex flex-col gap-8 h-full">
+          <Card> {/* This card contains CommitHeatMap */}
+            <CardHeader>
+              <CardTitle>Commit Heatmap</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <CommitHeatMap commitData={rawCommitData} />
+            </CardContent>
+          </Card>
+          
+          <PerformanceAreaChart 
+              data={performanceChartData} 
+              title="Commit Performance"
+              description="Comparing the number of commits between the current year and last year."
+          />
+          
+          <LanguageRadarChart data={languageData}/>
+          
         </div>
       </div>
 
       <div className="relative z-10 w-full max-w-6xl mt-8">
         <h2 className="text-2xl font-bold mb-4">Projects</h2>
 
-        <DisplayCardsDemo />
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+          {projects.map((project) => (
+            <GithubCardSkew key={project.id} project={project} />
+          ))}
+        </div>
 
-        <QuoteGenerator />
+        <div className="flex justify-center w-full mt-16">
+          <RefetchButton />
+        </div>
       </div>
     </main>
   );
 }
+

@@ -1,0 +1,475 @@
+{
+  "name": "Fetch Github Data",
+  "nodes": [
+    {
+      "parameters": {
+        "resource": "user",
+        "owner": {
+          "__rl": true,
+          "value": "={{ $json.body.username }}",
+          "mode": "name"
+        },
+        "returnAll": true
+      },
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1.1,
+      "position": [
+        288,
+        400
+      ],
+      "id": "f4b97595-f6c3-429f-b384-4c4a98b6d687",
+      "name": "Get Employee Repositories",
+      "webhookId": "22e5b202-a67e-4dd9-9ca5-56cac2b7bf79",
+      "credentials": {
+        "githubApi": {
+          "id": "r8pTyYYE8VTySlwp",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "commits_url",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        464,
+        416
+      ],
+      "id": "5d4d95aa-bd39-4684-85c0-01800623b241",
+      "name": "Extract Commits URL"
+    },
+    {
+      "parameters": {
+        "language": "python",
+        "pythonCode": "# Remove {/sha} from commits_url\nfor item in _input.all():\n    item.json.commits_url = item.json.commits_url[:-6]\nreturn _input.all()"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        656,
+        416
+      ],
+      "id": "4a537458-d9a3-4aaa-ada0-cff03500115d",
+      "name": "Clean Commits URL"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.commits_url }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        832,
+        416
+      ],
+      "id": "f954b29c-a95c-4989-9de7-e4c61ddac42c",
+      "name": "Fetch Commits",
+      "credentials": {
+        "githubApi": {
+          "id": "r8pTyYYE8VTySlwp",
+          "name": "GitHub account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "commit.author.date, commit.message, committer.login",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        1024,
+        416
+      ],
+      "id": "711cda32-7b76-479c-8dc0-105801ff0e74",
+      "name": "Extract Commit Data"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        96,
+        240
+      ],
+      "id": "3cd557c6-4a09-4a6d-9c86-2a9efaa1b569",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "respondWith": "allIncomingItems",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1696,
+        592
+      ],
+      "id": "fc673600-432f-4e15-bbd3-6cd7d9ed9721",
+      "name": "Employee Performance Response1"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "commit-performance",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -288,
+        240
+      ],
+      "id": "6b7124a1-2388-46c8-a7a0-631eba1e99a6",
+      "name": "Employee Commits Webhook",
+      "webhookId": "employee-performance"
+    },
+    {
+      "parameters": {
+        "content": "# AI Agent 1: Fetch and analyse github performance",
+        "height": 972,
+        "width": 1948,
+        "color": 7
+      },
+      "id": "a1b73ad8-659d-40d8-b274-7822ad50a9c7",
+      "name": "Sticky Note4",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        0,
+        0
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "## pass in team member github username",
+        "height": 224,
+        "width": 384
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -480,
+        160
+      ],
+      "typeVersion": 1,
+      "id": "414c2df4-ab21-4ade-adbc-6259271fd800",
+      "name": "Sticky Note6"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "21a7d339-ca3e-4628-b2df-76b333de14a7",
+              "leftValue": "={{ $json['committer.login'] }}",
+              "rightValue": "Tanwyhang",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            },
+            {
+              "id": "6a658d42-8779-42f6-9a85-c3912fc8cff0",
+              "leftValue": "={{ $json['committer.login'] }}",
+              "rightValue": "fakedemonal",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        1248,
+        400
+      ],
+      "id": "edc2c050-6b1c-4fe3-b870-40cd6f0259fc",
+      "name": "Filter"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "27c1062e-3d0d-42a2-a89d-d14d6ce968dd",
+              "name": "date",
+              "value": "={{ $json['commit.author.date'] }}",
+              "type": "string"
+            },
+            {
+              "id": "a7347e52-d28b-4816-8ab6-0c759a427861",
+              "name": "message",
+              "value": "={{ $json['commit.message'] }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1456,
+        400
+      ],
+      "id": "b017e294-8050-46fa-b18e-ac9eeb506d47",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.languages_url }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        496,
+        560
+      ],
+      "id": "08897805-f903-462f-b099-bc189464b63a",
+      "name": "Fetch Commits1",
+      "credentials": {
+        "githubApi": {
+          "id": "r8pTyYYE8VTySlwp",
+          "name": "GitHub account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        688,
+        576
+      ],
+      "id": "04654293-ff6c-4ef0-b8c2-056c9bbc48b8",
+      "name": "Aggregate"
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $input.first().json.data;\n\nconst totals = data.reduce((acc, obj) => { \n  for (const [k, v] of Object.entries(obj)) {\n    acc[k] = (acc[k] || 0) + v;\n  }\n  return acc; \n}, {});\n\n// Return as array of one item\nreturn [{ json: totals }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        912,
+        592
+      ],
+      "id": "7ca30964-8ebc-4b31-8a3c-f02850d49765",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1504,
+        624
+      ],
+      "id": "48a52f07-1ddf-4458-a376-a0da0edcd50f",
+      "name": "Merge"
+    }
+  ],
+  "pinData": {
+    "Employee Commits Webhook": [
+      {
+        "json": {
+          "body": {
+            "username": "Tanwyhang"
+          }
+        }
+      }
+    ]
+  },
+  "connections": {
+    "Get Employee Repositories": {
+      "main": [
+        [
+          {
+            "node": "Extract Commits URL",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Fetch Commits1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Commits URL": {
+      "main": [
+        [
+          {
+            "node": "Clean Commits URL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clean Commits URL": {
+      "main": [
+        [
+          {
+            "node": "Fetch Commits",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Commits": {
+      "main": [
+        [
+          {
+            "node": "Extract Commit Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Commit Data": {
+      "main": [
+        [
+          {
+            "node": "Filter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Get Employee Repositories",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Employee Commits Webhook": {
+      "main": [
+        [
+          {
+            "node": "Get Employee Repositories",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Commits1": {
+      "main": [
+        [
+          {
+            "node": "Aggregate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Employee Performance Response1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "634c8211-549e-41be-8a2b-43ef6f3a4447",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "a1d5fc600329de07bbc8043819d870f0fe896af9c0bf7d40f17cb981713fb6e6"
+  },
+  "id": "2lwPoOoRD3y3mquM",
+  "tags": []
+}

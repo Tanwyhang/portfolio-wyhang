@@ -94,7 +94,7 @@ function Dock({
           mouseX.set(Infinity);
         }}
         className={cn(
-          'mx-auto flex w-fit gap-4 rounded-2xl bg-white px-4',
+          'mx-auto flex w-fit gap-4 rounded-2xl bg-white border shadow px-4',
           className
         )}
         style={{ height: panelHeight }}
